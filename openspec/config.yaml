@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Plumb is a single-owner, universal (iPhone + iPad) SwiftUI app for scanning a
+  house room by room with the LiDAR scanner and getting measurements the owner
+  can trust. The owner tests on an iPhone 16 Pro (LiDAR) and may also use an
+  iPad Air M4, which has no LiDAR scanner.
+
+  LiDAR, the camera and RoomPlan do not work in the iOS Simulator. CI runs on
+  hosted simulators only, so scanning behaviour is proven by tests on
+  recorded or synthetic data plus a manual on-device check listed in tasks.
+
+  Name each OpenSpec change `<slug>` and its branch `<type>/<slug>` so change,
+  branch and PR line up.
+
+  Branching, commits and the tests-in-the-same-PR rule are in AGENTS.md; they
+  are binding and not repeated here.
+
+rules:
+  proposal:
+    - State what is out of scope.
+    - Say whether the change alters the on-disk scan or measurement format, and how existing saved scans are handled.
+  specs:
+    - Use a flat layout, `specs/<capability>/spec.md`, named for a durable behaviour (e.g. `room-scanning`), never for a layer, PR or task.
+    - Measurement scenarios state the unit (metres or feet) and the expected precision or tolerance.
+  design:
+    - Name the target or module that owns each new piece, and whether UI behaviour is covered by UI tests or manual on-device checks.
+    - Say what happens on a device without LiDAR.
+  tasks:
+    - Put refactoring tasks (behaviour unchanged, tests still green) before tasks that change behaviour.
+    - Put tests in the same task as the behaviour they cover.
+    - When behaviour needs real LiDAR hardware, add a separate manual on-device check task naming the device.
+
+operations:
+  archive:
+    guidance:
+      - Archive on the change's branch as the last commit before squash-merge, after every task is done, so code and specs land in one commit; main only accepts PRs, so archiving after merge would need a second PR.
