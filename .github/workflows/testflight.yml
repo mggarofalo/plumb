@@ -1,0 +1,39 @@
+name: TestFlight
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel an upload halfway; queue the next one instead.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Archive & upload to TestFlight
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      # Spike = Release plus the accuracy-spike screen, uploaded for internal testers only.
+      # Switch to Release when the spike screen is removed (openspec mvp task 2.4).
+      CONFIGURATION: Spike
+      DEVELOPMENT_TEAM: 649367BDD4
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show Xcode
+        run: xcodebuild -version
+      - name: Archive & upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.PROFILE_BASE64 }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: ./scripts/testflight.sh

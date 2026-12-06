@@ -33,6 +33,12 @@ A simulator test run can take several minutes, longer when it queues behind anot
 
 There are no pre-commit hooks; CI is the gate.
 
+### TestFlight
+
+`.github/workflows/testflight.yml` runs `scripts/testflight.sh` on every push to `main` (and on manual dispatch): it archives the app, signs it with the Apple Distribution certificate and App Store profile from the repo secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DIST_CERT_P12_BASE64`, `DIST_CERT_PASSWORD`, `PROFILE_BASE64`), and uploads it to App Store Connect. The build number is the workflow run number. Signing never touches a local keychain.
+
+The `Spike` build configuration is Release plus the `SPIKE` compilation condition, so accuracy-spike code gated `#if DEBUG || SPIKE` ships to TestFlight. Spike builds are uploaded as internal-testing-only, so they can't reach external testers or App Store review. `Release` never defines `SPIKE`.
+
 ## Architecture
 
 - `Plumb/` — the app target (SwiftUI, universal iPhone + iPad, iOS 26.0 deployment target, bundle id `com.mggarofalo.plumb`). Swift 6 language mode with main-actor default isolation.
