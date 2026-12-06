@@ -4,45 +4,15 @@ Task 1.2 of `openspec/changes/mvp/tasks.md`. You scan 5 rooms 3 times each on th
 
 ## You need
 
-- The iPhone 16 Pro and its USB-C cable.
+- The iPhone 16 Pro with Plumb installed from TestFlight. Use a build that shows **Accuracy Spike** on its first screen.
 - A metal tape measure. Metric is easiest; inches work too.
-- This repository on the Mac mini.
-
-## One-time setup (about 15 minutes)
-
-1. **Create an App Store Connect API key.** In App Store Connect, go to Users and Access → Integrations → App Store Connect API → Team Keys and generate a key with the **Admin** role (signing from the command line registers the phone and creates a profile, which needs Admin). Download the `.p8` file; Apple lets you download it only once. Note the **Key ID** and the **Issuer ID** shown above the key list.
-2. **Put the key on the Mac:**
-   ```sh
-   mkdir -p ~/.appstoreconnect/private_keys
-   mv ~/Downloads/AuthKey_<KEYID>.p8 ~/.appstoreconnect/private_keys/
-   chmod 600 ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8
-   ```
-3. **Find your team ID** at developer.apple.com → Account → Membership details (10 characters).
-4. **Write the signing settings** to `~/.config/plumb/signing.env`. This file lives outside the repository; never commit it.
-   ```sh
-   mkdir -p ~/.config/plumb
-   cat > ~/.config/plumb/signing.env <<'END'
-   DEVELOPMENT_TEAM=<TEAMID>
-   ASC_KEY_ID=<KEYID>
-   ASC_ISSUER_ID=<ISSUER-UUID>
-   END
-   chmod 600 ~/.config/plumb/signing.env
-   ```
-   The install script also reads these three from the environment, and `ASC_KEY_PATH` if the key is somewhere else.
-5. **Connect the phone.** Plug it into the Mac mini, unlock it and tap **Trust**, then enter the passcode. `xcrun devicectl list devices` should now list it. If it shows as unpaired, run `xcrun devicectl manage pair --device <name>`.
-6. **Turn on Developer Mode** on the phone: Settings → Privacy & Security → Developer Mode → on, restart, and confirm after the restart. If the switch isn't there yet, run step 7 once (it fails), and the switch appears.
-7. **Install the app:**
-   ```sh
-   scripts/install-device.sh
-   ```
-   It builds the Debug app, signs it with your key, installs it and opens it. Run it again whenever the app changes.
-   If you're logged in over SSH and signing fails with `errSecInternalComponent`, unlock the keychain first: `security unlock-keychain ~/Library/Keychains/login.keychain-db`.
 
 ## First: check that one scan comes back (finishes task 1.1)
 
-1. In Plumb, tap **Accuracy Spike**, type a room name such as `Test`, and tap **Scan test-1**. Walk the room, tap **Done**, and wait for the plan.
-2. With the phone plugged in, run `scripts/pull-spike-scans.sh` on the Mac. It should print `import test-1` and the file size.
-3. Tell Claude it worked (or paste the error). Claude checks both JSON files and removes the test scan from `Fixtures/scans/` before the real session.
+1. Install Plumb from TestFlight and open it.
+2. Tap **Accuracy Spike**, type a room name such as `Test`, and tap **Scan test-1**. Walk the room, tap **Done**, and wait for the plan.
+3. Tap **Share 3 Files** and send them to the Mac (see "Bring the scans back" below).
+4. Tell Claude where the files are. Claude imports them, checks both JSON files and removes the test scan before the real session.
 
 ## Each room (do this 5 times)
 
@@ -96,14 +66,11 @@ Scan duration, iOS build and thermal state don't go here: `docs/accuracy/spike-1
 
 ## Bring the scans back to the Mac
 
-**Over the cable (recommended):** plug the phone into the Mac mini and run
+When all 15 scans are done, open **Accuracy Spike** and tap **Share All Scans** under Saved Scans. It shares every scan's files at once (3 per scan). Then do one of these:
 
-```sh
-scripts/pull-spike-scans.sh
-```
+- **AirDrop** them to a Mac. They land in that Mac's Downloads folder.
+- **Save to Files** → iCloud Drive, into a new folder such as `plumb-spike-1`.
 
-It copies every scan off the phone into `Fixtures/scans/<scan-id>/` and rebuilds `docs/accuracy/spike-1-scans.csv`. Run it as often as you like; a scan already imported is kept unless the phone has a newer one.
+Then tell Claude where the files are. Claude runs `scripts/import-spike-scans.py <folder>`, which files each scan under `Fixtures/scans/<scan-id>/` and rebuilds `docs/accuracy/spike-1-scans.csv`. If a scan was shared twice, the newer copy wins.
 
-**By AirDrop:** open a scan, tap **Share 3 Files**, AirDrop them to a Mac, and then run `scripts/import-spike-scans.py ~/Downloads` (or whichever folder they landed in).
-
-When all 15 scans are imported and the CSV is filled in, tell Claude. It checks that every scan decodes and every CSV row is complete, and commits them.
+Also send Claude the filled-in `spike-1.csv`, or its rows. Claude checks that every scan decodes and every CSV row is complete, and commits them.

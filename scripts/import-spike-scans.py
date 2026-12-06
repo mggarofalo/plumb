@@ -4,7 +4,7 @@
 Usage: scripts/import-spike-scans.py SOURCE [SOURCE ...]
 
 Each SOURCE is a file or a folder searched recursively, such as ~/Downloads after an
-AirDrop or the folder scripts/pull-spike-scans.sh copies off the phone. The app names
+AirDrop or an iCloud Drive folder the files were saved to. The app names
 its files <scan-id>.capturedRoomData.json, <scan-id>.capturedRoom.json and
 <scan-id>.meta.json; they land as Fixtures/scans/<scan-id>/capturedRoomData.json and
 so on. A scan that is already imported is replaced when the new copy started later.

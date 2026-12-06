@@ -35,7 +35,7 @@ nonisolated struct SpikeScan: Codable, Equatable {
     /// Exported file name. The scan ID prefix keeps AirDropped files from different scans apart.
     func fileName(_ file: File) -> String { "\(scanID).\(file.rawValue)" }
 
-    /// `Documents/SpikeScans/<scanID>/`; `scripts/pull-spike-scans.sh` copies this folder off the phone.
+    /// `Documents/SpikeScans/<scanID>/`; "Share All Scans" shares every file in it.
     static func directory(for scanID: String, documents: URL = .documentsDirectory) -> URL {
         documents.appending(path: "SpikeScans", directoryHint: .isDirectory)
             .appending(path: scanID, directoryHint: .isDirectory)

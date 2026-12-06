@@ -40,6 +40,23 @@ struct SpikeTests {
             == "/tmp/docs/SpikeScans/kitchen-1/")
     }
 
+    @Test func allSavedFilesListsEveryScansFiles() throws {
+        let documents = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: documents) }
+        for (scanID, files) in [("kitchen-1", SpikeScan.File.allCases), ("hall-1", [.rawData, .metadata])] {
+            let directory = SpikeScan.directory(for: scanID, documents: documents)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for file in files {
+                try Data("{}".utf8).write(to: directory.appending(path: "\(scanID).\(file.rawValue)"))
+            }
+        }
+        #expect(SpikeExport.savedScanIDs(documents: documents) == ["hall-1", "kitchen-1"])
+        #expect(SpikeExport.allSavedFiles(documents: documents).map(\.lastPathComponent) == [
+            "hall-1.capturedRoomData.json", "hall-1.meta.json",
+            "kitchen-1.capturedRoomData.json", "kitchen-1.capturedRoom.json", "kitchen-1.meta.json",
+        ])
+    }
+
     @Test func planLabelsCountPerKindInArrayOrder() {
         let plan = SpikePlan(footprints: [
             Self.footprint(.wall), Self.footprint(.wall), Self.footprint(.door),

@@ -49,6 +49,15 @@ enum SpikeExport {
         return names.filter { !$0.hasPrefix(".") }.sorted()
     }
 
+    /// Every saved scan's files, for sharing them all at once.
+    static func allSavedFiles(documents: URL = .documentsDirectory) -> [URL] {
+        savedScanIDs(documents: documents).flatMap { scanID in
+            SpikeScan.File.allCases
+                .map { SpikeScan.directory(for: scanID, documents: documents).appending(path: "\(scanID).\($0.rawValue)") }
+                .filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+        }
+    }
+
     /// Reads a saved scan's metadata and, when present, its processed room for the plan.
     static func load(scanID: String, documents: URL = .documentsDirectory) throws -> Saved {
         let directory = SpikeScan.directory(for: scanID, documents: documents)

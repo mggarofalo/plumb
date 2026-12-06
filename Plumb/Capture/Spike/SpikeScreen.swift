@@ -15,6 +15,7 @@ struct SpikeScreen: View {
     @State private var latest: SpikeExport.Saved?
     @State private var failure: String?
     @State private var savedScanIDs: [String] = []
+    @State private var allSavedFiles: [URL] = []
 
     var body: some View {
         Form {
@@ -33,10 +34,17 @@ struct SpikeScreen: View {
                     }
                 }
                 if !savedScanIDs.isEmpty {
-                    Section("Saved Scans") {
+                    Section {
                         ForEach(savedScanIDs, id: \.self) { scanID in
                             NavigationLink(scanID) { SpikeScanScreen(scanID: scanID) }
                         }
+                        ShareLink(items: allSavedFiles) {
+                            Label("Share All Scans", systemImage: "square.and.arrow.up.on.square")
+                        }
+                    } header: {
+                        Text("Saved Scans")
+                    } footer: {
+                        Text("Shares every saved scan's files at once, for AirDrop or Save to Files.")
                     }
                 }
             } else {
@@ -48,7 +56,7 @@ struct SpikeScreen: View {
             }
         }
         .navigationTitle("Accuracy Spike")
-        .onAppear { savedScanIDs = SpikeExport.savedScanIDs() }
+        .onAppear(perform: refreshSaved)
         .fullScreenCover(item: $controller) { controller in
             CaptureCover(controller: controller) { finished in
                 export(finished)
@@ -98,7 +106,12 @@ struct SpikeScreen: View {
         } catch {
             failure = "Saving \(scan.scanID) failed: \(error.localizedDescription)"
         }
+        refreshSaved()
+    }
+
+    private func refreshSaved() {
         savedScanIDs = SpikeExport.savedScanIDs()
+        allSavedFiles = SpikeExport.allSavedFiles()
     }
 }
 

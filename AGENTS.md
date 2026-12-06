@@ -27,11 +27,8 @@ Put tests in the same PR as the behaviour they cover.
 ./scripts/test.sh                                   # build + test on the newest iPhone simulator (what CI runs)
 PLUMB_SIMULATOR_ID=<udid> ./scripts/test.sh         # pin a simulator
 xcodebuild build -project Plumb.xcodeproj -scheme Plumb -destination 'generic/platform=iOS Simulator' -quiet
-scripts/install-device.sh                           # build Debug, install and launch on a USB-connected iPhone (API-key signing)
-scripts/pull-spike-scans.sh                         # copy accuracy-spike scans off the iPhone into Fixtures/scans/
+scripts/import-spike-scans.py <folder>              # import accuracy-spike exports into Fixtures/scans/
 ```
-
-Device signing uses an App Store Connect API key read from `~/.config/plumb/signing.env` (never committed); setup is in `docs/accuracy/spike-1-protocol.md`.
 
 A simulator test run can take several minutes, longer when it queues behind another agent's run. Run it as a background command and wait for it to finish; a foreground command is killed at 10 minutes.
 
