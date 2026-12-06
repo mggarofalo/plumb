@@ -1,0 +1,136 @@
+#if DEBUG
+import Foundation
+import Observation
+import RoomPlan
+
+/// Drives one `RoomCaptureView` session for the accuracy spike: start, Done, and the
+/// raw and processed results. Debug-only; removed in task 2.4.
+@Observable
+final class SpikeCaptureController: NSObject {
+    enum Phase: Equatable {
+        case ready, capturing, processing, finished
+    }
+
+    private(set) var phase: Phase = .ready
+    private(set) var startedAt: Date?
+    private(set) var stoppedAt: Date?
+    private(set) var maxThermalState: ProcessInfo.ThermalState = .nominal
+    private(set) var rawData: CapturedRoomData?
+    private(set) var room: CapturedRoom?
+    private(set) var processingError: String?
+
+    @ObservationIgnored private var captureView: RoomCaptureView?
+    @ObservationIgnored private var thermalObserver: (any NSObjectProtocol)?
+
+    override init() {
+        super.init()
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    var durationSeconds: Double {
+        guard let startedAt else { return 0 }
+        return (stoppedAt ?? .now).timeIntervalSince(startedAt)
+    }
+
+    func makeView() -> RoomCaptureView {
+        let view = RoomCaptureView(frame: .zero)
+        view.delegate = self
+        captureView = view
+        // Start once the view is in place; SwiftUI adds it to the window after this returns.
+        Task { @MainActor in self.start() }
+        return view
+    }
+
+    private func start() {
+        guard phase == .ready, let captureView else { return }
+        maxThermalState = ProcessInfo.processInfo.thermalState
+        thermalObserver = NotificationCenter.default.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recordThermalState() }
+        }
+        captureView.captureSession.run(configuration: RoomCaptureSession.Configuration())
+        startedAt = .now
+        phase = .capturing
+    }
+
+    /// The user tapped Done: stop capturing and let RoomPlan process the room.
+    func finish() {
+        guard phase == .capturing else { return }
+        recordThermalState()
+        stoppedAt = .now
+        captureView?.captureSession.stop()
+        phase = .processing
+    }
+
+    /// Stops the session without keeping anything.
+    func cancel() {
+        if phase == .capturing {
+            captureView?.captureSession.stop()
+        }
+        endThermalObservation()
+        phase = .ready
+    }
+
+    private func recordThermalState() {
+        let state = ProcessInfo.processInfo.thermalState
+        if state.rawValue > maxThermalState.rawValue {
+            maxThermalState = state
+        }
+    }
+
+    private func endThermalObservation() {
+        if let thermalObserver {
+            NotificationCenter.default.removeObserver(thermalObserver)
+        }
+        thermalObserver = nil
+    }
+
+    private func received(rawData: CapturedRoomData, error: String?) {
+        self.rawData = rawData
+        if let error {
+            processingError = error
+        }
+    }
+
+    private func received(room: CapturedRoom, error: String?) {
+        if let error {
+            processingError = error
+        } else {
+            self.room = room
+        }
+        endThermalObservation()
+        phase = .finished
+    }
+
+    /// Gives up waiting for RoomPlan's processed room; the raw data can still be exported.
+    func finishWithRawDataOnly() {
+        guard rawData != nil else { return }
+        processingError = processingError ?? "Processing was skipped; only raw data was kept."
+        endThermalObservation()
+        phase = .finished
+    }
+}
+
+extension SpikeCaptureController: RoomCaptureViewDelegate {
+    nonisolated func encode(with coder: NSCoder) {}
+
+    nonisolated func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: (any Error)?) -> Bool {
+        let message = error.map { String(describing: $0) }
+        Task { @MainActor in
+            self.received(rawData: roomDataForProcessing, error: message)
+        }
+        return true
+    }
+
+    nonisolated func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {
+        let message = error.map { String(describing: $0) }
+        Task { @MainActor in
+            self.received(room: processedResult, error: message)
+        }
+    }
+}
+#endif
