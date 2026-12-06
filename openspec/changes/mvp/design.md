@@ -72,7 +72,7 @@ Each scan is a directory `Application Support/Scans/<scan-id>/`:
 - `Room` has `name`, `floorLabel?`, `sortOrder` and `primaryScanID`.
 - `Scan` has `createdAt`, `duration`, `deviceModel`, `osVersion`, `warnings` and `bundleID`.
 - `TagOverride` has `objectID` and either a category or removed.
-- `ReferenceCheck` has `subjectID`, `subjectKind`, `measuredMeters`, `scannedMetersAtCheck`, `toleranceMetersAtCheck` and `createdAt`.
+- `ReferenceCheck` has `subjectID`, `subjectKind`, `measuredMeters`, `scannedMetersAtCheck`, `toleranceMetersAtCheck`, `tapeErrorMetersAtCheck` and `createdAt`.
 
 There is no Measurement or Floor entity.
 
@@ -98,8 +98,9 @@ There is no Measurement or Floor entity.
 - Objects: `max(T, 0.05 m)`.
 - Area: relative tolerance = sum of the relative tolerances of the bounding length and width. Perimeter: root-sum-square of wall tolerances.
 - Closure: largest gap between consecutive wall endpoints ≤ 0.10 m, and |floor area − wall-enclosed area| ≤ 5%.
+- Tape reading error: ±0.005 m. A reference check agrees when |tape − scan| ≤ T + tape reading error. The user measures with a tape, not a laser, so the reference itself has error: hook play, sag over long spans, and reading the mark. Ignoring it would mark good scans as disagreeing.
 
-All constants live in one `ToleranceRule` value with a `version`. The accuracy spike (tasks group 1) replaces them and updates the specs. Whether RoomPlan confidence predicts error is measured there too. If it doesn't, the confidence multiplier becomes 1 and grades rely on the penalties alone. That would be a spec change, made in the same task.
+All constants live in one `ToleranceRule` value with a `version`. The accuracy spike (tasks group 1) replaces them and updates the specs. The spike's ground truth is a tape measure: every subject is read twice, the mean is the reference, and the spread between readings estimates the tape reading error. A subject whose two readings differ by more than 1 cm is measured again. Whether RoomPlan confidence predicts error is measured there too. If it doesn't, the confidence multiplier becomes 1 and grades rely on the penalties alone. That would be a spec change, made in the same task.
 
 ### 6. Formatting
 
@@ -116,7 +117,7 @@ All constants live in one `ToleranceRule` value with a `version`. The accuracy s
 
 ### 8. Device gate
 
-At launch the root view checks `RoomCaptureSession.isSupported && UIDevice.current.userInterfaceIdiom == .phone`. If the check fails, it shows only `UnsupportedDeviceView`. The SwiftData container and the library are never created there. The check sits behind a `DeviceCapability` value, so tests can inject it. The "iPhone-only" part comes from the user's decision for the MVP. An iPad Pro, which has LiDAR, also gets the unsupported screen.
+At launch the root view checks `RoomCaptureSession.isSupported && UIDevice.current.userInterfaceIdiom == .phone`. If the check fails, it shows only `UnsupportedDeviceView`. The SwiftData container and the library are never created there. The check sits behind a `DeviceCapability` value, so tests can inject it. The "iPhone-only" part comes from the user's decision for the MVP. An iPad Pro, which has LiDAR, also gets the unsupported screen. Supporting it is deferred: the owner has no iPad Pro to test with, so it is untested and out of scope until one is available.
 
 ### 9. How behaviour is verified
 
@@ -130,6 +131,7 @@ At launch the root view checks `RoomCaptureSession.isSupported && UIDevice.curre
 
 ## Risks / Trade-offs
 
+- **[Tape-measure ground truth is too noisy to fit ±3 cm targets]** → Two readings per subject, re-measure when they differ by more than 1 cm, and report the tape spread next to every fitted constant. If the tape spread is comparable to the scan error, the spike says so instead of over-fitting.
 - **[RoomPlan accuracy on the iPhone 16 Pro is worse than the targets, or has an iOS 26.x regression]** → The spike runs before any feature work and fits tolerances to measured error. If errors are routinely above 3 cm, the promise becomes "verify one wall per room" and the specs change before code.
 - **[RoomPlan confidence doesn't predict error]** → The spike tests this, and the design above says what changes.
 - **[`CapturedRoom` JSON stops decoding on a future iOS]** → Measurements read only `geometry.json`, which we own. Raw data is kept for re-processing.

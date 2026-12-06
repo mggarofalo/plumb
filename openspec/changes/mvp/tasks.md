@@ -3,9 +3,9 @@
 ## 1. Spike 1: accuracy on the iPhone 16 Pro (before any feature work)
 
 - [ ] 1.1 Add a Debug-only spike screen that runs `RoomCaptureView` for one room and shares `capturedRoomData.json` and `capturedRoom.json` through the share sheet; verify by making one scan on the iPhone 16 Pro and opening both exported files on the Mac
-- [ ] 1.2 Manual on-device check (iPhone 16 Pro): scan 5 rooms 3 times each and laser-measure about 30 walls, 10 door/window widths and heights, and 5 ceiling heights; record the laser values, room, iOS build and scan duration in `docs/accuracy/spike-1.csv` and commit the 15 scans' JSON as fixtures under `Fixtures/scans/` at the repository root (shared by package and app tests); verify the CSV has a row for every measured subject and every fixture decodes (task 2.3)
-- [ ] 1.3 Analyse the spike in `docs/accuracy/spike-1.md`: error distribution by span, systematic bias (including whether the iOS 26.4 under-reading report reproduces), whether RoomPlan confidence predicts error, closure gaps, section-label frequency and thermal warnings; verify the document states a fitted value or a keep-the-hypothesis decision for every constant in design.md §5
-- [ ] 1.4 Update the `measurements`, `measurement-confidence` and `unit-preferences` specs and design.md §5 with the fitted tolerance constants, accuracy targets and closure thresholds, recomputing every scenario figure; verify `openspec validate mvp --strict` passes
+- [ ] 1.2 Manual on-device check (iPhone 16 Pro): scan 5 rooms 3 times each and tape-measure about 30 walls, 10 door/window widths and heights, and 5 ceiling heights, reading each twice and re-measuring when the readings differ by more than 1 cm; record both tape readings, room, iOS build and scan duration in `docs/accuracy/spike-1.csv` and commit the 15 scans' JSON as fixtures under `Fixtures/scans/` at the repository root (shared by package and app tests); verify the CSV has a row for every measured subject and every fixture decodes (task 2.3)
+- [ ] 1.3 Analyse the spike in `docs/accuracy/spike-1.md`: tape reading error from the paired readings, scan error against the mean tape reading by span, systematic bias (including whether the iOS 26.4 under-reading report reproduces), whether RoomPlan confidence predicts error, closure gaps, section-label frequency and thermal warnings; verify the document states a fitted value or a keep-the-hypothesis decision for every constant in design.md §5
+- [ ] 1.4 Update the `measurements`, `measurement-confidence` and `unit-preferences` specs and design.md §5 with the fitted tolerance constants, tape reading error, accuracy targets and closure thresholds, recomputing every scenario figure; verify `openspec validate mvp --strict` passes
 
 ## 2. Spikes 2-4: crash safety, decoding, naming signal
 
@@ -28,7 +28,7 @@
 - [ ] 4.3 Add opening width/height/sill height and object bounding boxes to the engine, with the window and object scenarios as tests
 - [ ] 4.4 Implement `ToleranceRule` v1 (as fitted in 1.4) with penalties and reasons, with every `measurement-confidence` tolerance and penalty scenario as a test
 - [ ] 4.5 Implement `ClosureCheck` and grade assignment (Verified, Good, Check), with the closure and grade scenarios as tests, including the spike fixtures' observed closure results
-- [ ] 4.6 Implement reference-check evaluation (agree, disagree with signed difference, no rescale) with the agreeing, disagreeing and rule-change scenarios as tests
+- [ ] 4.6 Implement reference-check evaluation (agree within tolerance plus tape reading error, disagree with signed difference, no rescale) with the agreeing, tape-error-only, disagreeing and rule-change scenarios as tests
 - [ ] 4.7 Implement `LengthFormatter` (metric, feet and fractional inches, area, tolerance-driven step, tolerance rounding) with every `unit-preferences` format and resolution scenario as a test
 - [ ] 4.8 Implement `RoomNameSuggester` and tag labels, with every `room-naming` suggestion/numbering scenario and the `object-tagging` label scenarios as tests
 

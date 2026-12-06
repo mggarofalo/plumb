@@ -50,8 +50,8 @@ The app SHALL show a value for every measurement listed in this capability, what
 - **THEN** its length is still shown, as "≈ 3.40 m ± 12 cm · Check"
 
 ### Requirement: Field accuracy targets
-On an iPhone 16 Pro, at least 90% of wall lengths up to 5 m and 90% of door and window widths SHALL be within ±3 cm of a laser measurement, and floor area within ±3%. These figures are hypotheses until the accuracy spike confirms or revises them.
+On an iPhone 16 Pro, at least 90% of wall lengths up to 5 m and 90% of door and window widths SHALL be within ±3 cm of a tape measurement (the mean of two readings), and floor area within ±3%. These figures are hypotheses until the accuracy spike confirms or revises them.
 
 #### Scenario: Accuracy spike
-- **WHEN** 5 rooms are each scanned 3 times on an iPhone 16 Pro and about 30 walls, 10 openings and 5 ceiling heights are laser-measured
-- **THEN** at least 90% of walls up to 5 m and of opening widths are within ±3 cm, and floor areas within ±3%, or these targets are revised in this spec from the measured results
+- **WHEN** 5 rooms are each scanned 3 times on an iPhone 16 Pro and about 30 walls, 10 openings and 5 ceiling heights are each tape-measured twice
+- **THEN** the spread between the two tape readings is reported as the tape reading error, and at least 90% of walls up to 5 m and of opening widths are within ±3 cm, and floor areas within ±3%, or these targets are revised in this spec from the measured results

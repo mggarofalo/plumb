@@ -17,7 +17,7 @@ The first behaviour of the app, built on the empty skeleton now on `main`:
 - **Units:** one global choice of metres or feet, defaulting to the device locale.
 - **Devices:** iPhone-only MVP. On a device without LiDAR (for example the owner's iPad Air M4), the app opens to a screen explaining that scanning needs LiDAR.
 
-Tolerance figures in these specs are **hypotheses**. The first task group is an accuracy spike on the iPhone 16 Pro that fits them against a laser measure; the specs are updated with the fitted values before feature work starts.
+Tolerance figures in these specs are **hypotheses**. The first task group is an accuracy spike on the iPhone 16 Pro that fits them against a tape measure (allowing for the tape's own reading error); the specs are updated with the fitted values before feature work starts.
 
 **On-disk format:** this change introduces Plumb's first saved-scan format (a per-scan bundle, described in design.md). There are no existing saved scans to migrate.
 
