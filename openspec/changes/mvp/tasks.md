@@ -11,7 +11,7 @@
 
 - [ ] 2.1 Manual on-device check (iPhone 16 Pro), using the spike screen extended to write raw data before `RoomBuilder`: kill the app during a 6-minute scan and again during room building, relaunch, rebuild from the saved raw data; record the outcome in `docs/accuracy/spike-2.md`
 - [ ] 2.2 Count how often the spike scans carry a correct room-type section label, and record it in `docs/accuracy/spike-1.md`; verify the count is stated per room
-- [ ] 2.3 Add an app unit test that decodes every spike fixture as `CapturedRoom` and `CapturedRoomData` on the iOS simulator; verify it passes in `./scripts/test.sh`
+- [ ] 2.3 Add an app unit test that decodes every spike fixture as `CapturedRoom` and `CapturedRoomData` on the iOS simulator, with the spike's non-finite number strings ("NaN", "Infinity", "-Infinity"; `SpikeScan.decoder()`); verify it passes in `./scripts/test.sh`
 - [ ] 2.4 Remove the spike screen, keeping only what tasks 4 and 5 reuse; verify the Release build contains no spike code (`./scripts/test.sh` passes and `rg -n Spike Plumb/` finds nothing)
 
 ## 3. Project structure (no behaviour change)

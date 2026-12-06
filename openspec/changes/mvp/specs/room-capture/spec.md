@@ -24,6 +24,32 @@ The app SHALL write the raw scan data to the device as soon as the user taps Don
 - **WHEN** the app offers to finish processing an interrupted scan and the user chooses Discard
 - **THEN** the raw data is deleted and no scan is created
 
+#### Scenario: Building the room fails after the raw data is saved
+- **WHEN** the raw scan data was written and building the room or writing any later file fails
+- **THEN** the raw data stays on the device and the app names the file that failed and why
+
+### Requirement: Scanning starts without freezing the app
+When the user starts a scan, the app SHALL show that the scanner is starting within the same frame as the tap, and SHALL NOT encode, write or read scan files on the main thread.
+
+#### Scenario: First scan after install
+- **WHEN** the user taps Scan for the first time after installing the app and the scanner takes 2 seconds to start
+- **THEN** the capture screen appears immediately with a "Starting scanner" indicator until the camera view is live
+
+#### Scenario: Saving a large scan
+- **WHEN** the user taps Done on a long scan whose raw data takes seconds to encode
+- **THEN** the app stays responsive and shows that the scan is saving until the files are written
+
+### Requirement: Screen stays on while scanning
+The app SHALL keep the display from dimming or locking while the capture screen is open, and SHALL restore the normal idle timer when capture ends, is cancelled or the capture screen closes.
+
+#### Scenario: Long pause during a scan
+- **WHEN** the user holds still during a scan for longer than the device's auto-lock interval
+- **THEN** the screen stays on and scanning continues
+
+#### Scenario: Scan finished
+- **WHEN** the capture screen closes after Done or Cancel
+- **THEN** the device's auto-lock works as normal again
+
 ### Requirement: Capture-time warnings
 While scanning, the app SHALL show a non-blocking warning when the session passes 5 minutes, when the scanner reports too little light, or when the device reports serious thermal pressure, and SHALL record each warning with the scan.
 

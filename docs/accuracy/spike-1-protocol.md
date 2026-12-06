@@ -11,7 +11,7 @@ Task 1.2 of `openspec/changes/mvp/tasks.md`. You scan 5 rooms 3 times each on th
 ## First: check that one scan comes back (finishes task 1.1)
 
 1. Install Plumb from TestFlight and open it.
-2. Tap **Accuracy Spike**, type a room name such as `Test`, and tap **Scan test-1**. Walk the room, tap **Done**, and wait for the plan.
+2. Tap **Accuracy Spike**, type a room name such as `Test` (the footer shows **Saves as test-1**), and tap **Start Scan**. Walk the room, tap **Done**, and wait for the plan. If you start without a name, the scan waits under **Unsaved Scan** until you type one and tap **Save**.
 3. Tap **Share 3 Files** → **Tailscale** → the Mac mini (see "Bring the scans back" below).
 4. Tell Claude the files are sent. Claude imports them, checks both JSON files and removes the test scan before the real session.
 
@@ -21,12 +21,14 @@ Task 1.2 of `openspec/changes/mvp/tasks.md`. You scan 5 rooms 3 times each on th
 
 1. Set the room up once and leave it that way for all 3 scans: lights on, doors where they usually are.
 2. In **Accuracy Spike**, type the room's name. Use the same spelling for all 3 scans; it becomes the scan ID, such as `kitchen-1`.
-3. Set **Attempt** to 1, tap **Scan**, walk the room slowly with the phone pointed at the walls, and tap **Done**. Wait for the plan.
+3. Set **Attempt** to 1, tap **Start Scan**, walk the room slowly with the phone pointed at the walls, and tap **Done**. Wait for the plan.
 4. Tap **Next Attempt** and scan again. Repeat for attempt 3.
 
 The app records scan duration, iOS build, device and the phone's thermal state for you. It deliberately shows no lengths, so the tape readings aren't influenced by the scan.
 
 If a scan goes wrong, scan the same attempt number again: the new one replaces it.
+
+The screen stays on while the scanner is open. If saving fails, the screen shows which file failed and why, and the scan's folder keeps an `export-log.txt` with the same text; **Share** sends it with the other files. The raw data is written first, so it survives a later file failing.
 
 ### Tape-measure it
 

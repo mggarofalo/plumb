@@ -15,21 +15,40 @@ nonisolated struct SpikeScan: Codable, Equatable {
     /// Plan label ("W1", "D1", "Win1", "O1") → RoomPlan surface identifier.
     var labels: [String: String]
     var processingError: String?
+    /// Seconds spent creating `RoomCaptureView` and starting its session on the main thread.
+    /// Recorded to find what blocks the first Scan tap; nil in scans exported before they were added.
+    var viewSetupSeconds: Double?
+    var sessionStartSeconds: Double?
 
     /// Folder and file prefix, e.g. "living-room-2".
-    var scanID: String { "\(Self.slug(room))-\(attempt)" }
+    var scanID: String { Self.scanID(room: room, attempt: attempt) }
+
+    static func scanID(room: String, attempt: Int) -> String { "\(slug(room))-\(attempt)" }
 
     /// Lowercase ASCII letters and digits joined by single dashes; "room" when nothing is left.
     static func slug(_ name: String) -> String {
-        let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
-        let words = folded.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        let words = slugWords(name)
         return words.isEmpty ? "room" : words.joined(separator: "-")
+    }
+
+    private static func slugWords(_ name: String) -> [Substring] {
+        let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        return folded.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+    }
+
+    /// The room name to save under: `input` trimmed, or nil when it has no letter or digit
+    /// to build a scan ID from. A scan can start without a name; saving needs one.
+    static func roomName(from input: String) -> String? {
+        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        return slugWords(name).isEmpty ? nil : name
     }
 
     enum File: String, CaseIterable {
         case rawData = "capturedRoomData.json"
         case room = "capturedRoom.json"
         case metadata = "meta.json"
+        /// Written only when a file failed to encode or write; lists each failure in full.
+        case exportLog = "export-log.txt"
     }
 
     /// Exported file name. The scan ID prefix keeps AirDropped files from different scans apart.
@@ -41,11 +60,29 @@ nonisolated struct SpikeScan: Codable, Equatable {
             .appending(path: scanID, directoryHint: .isDirectory)
     }
 
+    /// JSON can't hold NaN or infinity, and RoomPlan's results can contain them, so they are
+    /// written as these strings instead of failing the whole file. Decode with `decoder()`.
+    static let nonFiniteStrings = (positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
+
     static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
+        let s = nonFiniteStrings
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: s.positiveInfinity, negativeInfinity: s.negativeInfinity, nan: s.nan
+        )
         return encoder
+    }
+
+    static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let s = nonFiniteStrings
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: s.positiveInfinity, negativeInfinity: s.negativeInfinity, nan: s.nan
+        )
+        return decoder
     }
 
     /// "Version 26.1 (Build 23B85)", which carries the iOS build the CSV needs.
