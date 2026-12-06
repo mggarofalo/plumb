@@ -27,6 +27,7 @@ Put tests in the same PR as the behaviour they cover.
 ./scripts/test.sh                                   # build + test on the newest iPhone simulator (what CI runs)
 PLUMB_SIMULATOR_ID=<udid> ./scripts/test.sh         # pin a simulator
 xcodebuild build -project Plumb.xcodeproj -scheme Plumb -destination 'generic/platform=iOS Simulator' -quiet
+scripts/import-spike-scans.py <folder>              # import accuracy-spike exports into Fixtures/scans/
 ```
 
 A simulator test run can take several minutes, longer when it queues behind another agent's run. Run it as a background command and wait for it to finish; a foreground command is killed at 10 minutes.
