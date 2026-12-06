@@ -2,7 +2,7 @@ name: TestFlight
 
 on:
   push:
-    branches: ["main", "ci/testflight"]  # TEMP: prove the upload from the PR branch; revert before merge
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
