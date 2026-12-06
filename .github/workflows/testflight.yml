@@ -16,9 +16,11 @@ concurrency:
 jobs:
   upload:
     name: Archive & upload to TestFlight
-    runs-on: macos-26
+    # Xcode 27 ships only on the xcode-27 image; App Store Connect requires the iOS 27 SDK from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # Spike = Release plus the accuracy-spike screen, uploaded for internal testers only.
       # Switch to Release when the spike screen is removed (openspec mvp task 2.4).
       CONFIGURATION: Spike

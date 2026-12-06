@@ -4,7 +4,7 @@ This file provides guidance to AI agents working with code in this repository.
 
 ## Prerequisites
 
-- Xcode 26 or later (CI uses the default Xcode on GitHub's `macos-26` image). The project uses file-system synchronized groups, so new files under `Plumb/` or `PlumbTests/` join their target without editing `project.pbxproj`.
+- Xcode 27 or later (CI pins Xcode 27.2 on GitHub's `xcode-27` image through `DEVELOPER_DIR`; App Store Connect requires the iOS 27 SDK from April 2027). The deployment target stays iOS 26.0. The project uses file-system synchronized groups, so new files under `Plumb/` or `PlumbTests/` join their target without editing `project.pbxproj`.
 - An installed iOS simulator runtime with an iPhone device.
 - `openspec` CLI (`brew install openspec`).
 - For scanning work: a device with a LiDAR scanner. LiDAR, the camera and RoomPlan don't work in the Simulator.
