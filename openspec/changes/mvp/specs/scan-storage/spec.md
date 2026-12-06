@@ -17,6 +17,10 @@ The app SHALL store each kept scan on the device as one bundle holding the raw s
 - **WHEN** writing any part of a scan's bundle fails
 - **THEN** no partial scan appears in the library, and the app tells the user the scan could not be saved
 
+#### Scenario: Scanner result contains an undefined number
+- **WHEN** the scanner's room result contains a number that is not finite (NaN or infinity)
+- **THEN** the bundle is written, the value is stored as an explicit not-a-number or infinity marker rather than 0 or a dropped field, and reading the bundle back yields the same non-finite value
+
 ### Requirement: Offline and account-free
 The app SHALL provide every MVP feature with no network connection, account or purchase, and SHALL NOT send scan data off the device except when the user shares a 3D model through the share sheet.
 

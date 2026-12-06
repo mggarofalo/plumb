@@ -23,15 +23,125 @@ struct SpikeTests {
             "living-room-2.capturedRoomData.json",
             "living-room-2.capturedRoom.json",
             "living-room-2.meta.json",
+            "living-room-2.export-log.txt",
         ])
     }
 
     @Test func metadataRoundTrips() throws {
-        let scan = Self.scan(room: "Kitchen", attempt: 3)
+        var scan = Self.scan(room: "Kitchen", attempt: 3)
+        scan.viewSetupSeconds = 2.25
+        scan.sessionStartSeconds = 0.5
         let data = try SpikeScan.encoder().encode(scan)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        #expect(try decoder.decode(SpikeScan.self, from: data) == scan)
+        #expect(try SpikeScan.decoder().decode(SpikeScan.self, from: data) == scan)
+    }
+
+    /// meta.json files exported before the startup timings were added still load.
+    @Test func metadataWithoutStartupTimingsDecodes() throws {
+        let json = """
+        {"attempt":1,"deviceModel":"iPhone17,1","durationSeconds":90,"labels":{},"maxThermalState":0,
+         "osVersion":"Version 26.1 (Build 23B85)","room":"Hall","startedAt":"2026-12-01T10:00:00Z"}
+        """
+        let scan = try SpikeScan.decoder().decode(SpikeScan.self, from: Data(json.utf8))
+        #expect(scan.viewSetupSeconds == nil && scan.sessionStartSeconds == nil)
+    }
+
+    // MARK: Room name
+
+    @Test(arguments: [
+        ("", nil),
+        ("   ", nil),
+        ("!!!", nil),
+        (" Kitchen \n", "Kitchen"),
+        ("Café", "Café"),
+        ("Room", "Room"),
+    ] as [(String, String?)])
+    func roomNameNeedsALetterOrDigit(input: String, expected: String?) {
+        #expect(SpikeScan.roomName(from: input) == expected)
+    }
+
+    // MARK: Encoding non-finite numbers
+
+    /// The on-device save failure's message is what JSONEncoder reports for a NaN by default.
+    @Test func defaultEncoderRejectsNaNWithTheDeviceMessage() {
+        #expect {
+            try JSONEncoder().encode(Sample(transform: Self.nanTransform, value: 1))
+        } throws: { error in
+            let error = error as NSError
+            return error.domain == NSCocoaErrorDomain && error.code == NSCoderInvalidValueError
+                && error.localizedDescription == "The data couldn\u{2019}t be written because it isn\u{2019}t in the correct format."
+        }
+    }
+
+    @Test func nonFiniteNumbersRoundTripAsNamedStrings() throws {
+        let sample = Sample(transform: Self.nanTransform, value: -.infinity)
+        let data = try SpikeScan.encoder().encode(sample)
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(json.contains("\"NaN\""))
+        #expect(json.contains("\"-Infinity\""))
+        let decoded = try SpikeScan.decoder().decode(Sample.self, from: data)
+        #expect(decoded.transform[3].x.isNaN)
+        #expect(decoded.transform[3].y == 2)
+        #expect(decoded.value == -.infinity)
+    }
+
+    @Test func describeNamesTheFailingValueAndPath() {
+        let error = EncodingError.invalidValue(Float.nan, .init(
+            codingPath: [Key("walls"), Key(index: 2), Key("transform")],
+            debugDescription: "Unable to encode Float.nan directly in JSON."
+        ))
+        let text = SpikeExport.describe(error)
+        #expect(text.contains("Float"))
+        #expect(text.contains(".walls[2].transform"))
+        #expect(text.contains("Float.nan"))
+    }
+
+    // MARK: Writing a scan
+
+    @Test func writeSavesNaNBearingFiles() throws {
+        let documents = Self.temporaryDocuments()
+        defer { try? FileManager.default.removeItem(at: documents) }
+        let scan = Self.scan(room: "Kitchen", attempt: 1)
+        let sample = Sample(transform: Self.nanTransform, value: .nan)
+        let failures = try SpikeExport.write(scan: scan, rawData: sample, room: sample, documents: documents)
+        #expect(failures.isEmpty)
+        let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
+        #expect(saved.files.map(\.lastPathComponent) == [
+            "kitchen-1.capturedRoomData.json", "kitchen-1.capturedRoom.json", "kitchen-1.meta.json",
+        ])
+    }
+
+    /// A processed room that can't be encoded must not lose the raw data or metadata,
+    /// and its error is kept in the export log in full.
+    @Test func writeKeepsRawDataWhenTheRoomFails() throws {
+        let documents = Self.temporaryDocuments()
+        defer { try? FileManager.default.removeItem(at: documents) }
+        let scan = Self.scan(room: "Kitchen", attempt: 1)
+        let failures = try SpikeExport.write(
+            scan: scan, rawData: Sample(transform: Self.nanTransform, value: 1), room: Unencodable(), documents: documents
+        )
+        #expect(failures.map(\.file) == [.room])
+        #expect(failures[0].detail.contains("EncodingError.invalidValue"))
+        #expect(failures[0].detail.contains(".broken"))
+
+        let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
+        #expect(saved.files.map(\.lastPathComponent) == [
+            "kitchen-1.capturedRoomData.json", "kitchen-1.meta.json", "kitchen-1.export-log.txt",
+        ])
+        #expect(saved.problems.count == 1)
+        #expect(saved.problems[0].hasPrefix("kitchen-1.capturedRoom.json: EncodingError.invalidValue"))
+        #expect(SpikeExport.allSavedFiles(documents: documents).map(\.lastPathComponent).contains("kitchen-1.export-log.txt"))
+    }
+
+    @Test func writeKeepsRoomAndMetadataWhenRawDataFails() throws {
+        let documents = Self.temporaryDocuments()
+        defer { try? FileManager.default.removeItem(at: documents) }
+        let scan = Self.scan(room: "Kitchen", attempt: 1)
+        let failures = try SpikeExport.write(
+            scan: scan, rawData: Unencodable(), room: Optional<Sample>.none, documents: documents
+        )
+        #expect(failures.map(\.file) == [.rawData])
+        let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
+        #expect(saved.files.map(\.lastPathComponent) == ["kitchen-1.meta.json", "kitchen-1.export-log.txt"])
     }
 
     @Test func directoryIsPerScan() {
@@ -43,7 +153,7 @@ struct SpikeTests {
     @Test func allSavedFilesListsEveryScansFiles() throws {
         let documents = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: documents) }
-        for (scanID, files) in [("kitchen-1", SpikeScan.File.allCases), ("hall-1", [.rawData, .metadata])] {
+        for (scanID, files) in [("kitchen-1", [.rawData, .room, .metadata]), ("hall-1", [.rawData, .metadata])] as [(String, [SpikeScan.File])] {
             let directory = SpikeScan.directory(for: scanID, documents: documents)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             for file in files {
@@ -86,6 +196,38 @@ struct SpikeTests {
     @Test func screenBuildsWithoutLiDAR() {
         _ = SpikeScreen(isCaptureSupported: false).body
         _ = ContentView().body
+    }
+
+    private struct Sample: Codable {
+        /// Matrix columns, as a surface transform's floats reach the encoder.
+        var transform: [SIMD4<Float>]
+        var value: Double
+    }
+
+    /// Always fails to encode, with the same error JSONEncoder throws for a value it can't write.
+    private struct Unencodable: Encodable {
+        func encode(to encoder: any Encoder) throws {
+            throw EncodingError.invalidValue(Float.nan, .init(
+                codingPath: encoder.codingPath + [Key("broken")], debugDescription: "Test value that can't be encoded."
+            ))
+        }
+    }
+
+    private struct Key: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init(_ string: String) { stringValue = string }
+        init(index: Int) { stringValue = "\(index)"; intValue = index }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.init(index: intValue) }
+    }
+
+    private static let nanTransform: [SIMD4<Float>] = [
+        [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [.nan, 2, 3, 1],
+    ]
+
+    private static func temporaryDocuments() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     }
 
     private static func scan(room: String, attempt: Int) -> SpikeScan {

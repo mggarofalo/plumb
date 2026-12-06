@@ -18,6 +18,8 @@ final class SpikeCaptureController: NSObject {
     private(set) var rawData: CapturedRoomData?
     private(set) var room: CapturedRoom?
     private(set) var processingError: String?
+    @ObservationIgnored private var viewSetupSeconds: Double?
+    @ObservationIgnored private var sessionStartSeconds: Double?
 
     @ObservationIgnored private var captureView: RoomCaptureView?
     @ObservationIgnored private var thermalObserver: (any NSObjectProtocol)?
@@ -35,8 +37,28 @@ final class SpikeCaptureController: NSObject {
         return (stoppedAt ?? .now).timeIntervalSince(startedAt)
     }
 
+    /// The finished session's results, once the raw data has arrived.
+    var capture: SpikeCapture? {
+        guard phase == .finished, let rawData, let startedAt else { return nil }
+        return SpikeCapture(
+            rawData: rawData,
+            room: room,
+            startedAt: startedAt,
+            durationSeconds: durationSeconds,
+            maxThermalState: maxThermalState.rawValue,
+            processingError: processingError,
+            viewSetupSeconds: viewSetupSeconds,
+            sessionStartSeconds: sessionStartSeconds
+        )
+    }
+
+    /// `RoomCaptureView` is main-actor only, so creating it and starting its session can't move
+    /// off the main thread; both are timed and saved with the scan to show which one blocks.
     func makeView() -> RoomCaptureView {
+        let clock = ContinuousClock()
+        let setupStart = clock.now
         let view = RoomCaptureView(frame: .zero)
+        viewSetupSeconds = setupStart.duration(to: clock.now) / .seconds(1)
         view.delegate = self
         captureView = view
         // Start once the view is in place; SwiftUI adds it to the window after this returns.
@@ -52,7 +74,10 @@ final class SpikeCaptureController: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.recordThermalState() }
         }
+        let clock = ContinuousClock()
+        let runStart = clock.now
         captureView.captureSession.run(configuration: RoomCaptureSession.Configuration())
+        sessionStartSeconds = runStart.duration(to: clock.now) / .seconds(1)
         startedAt = .now
         phase = .capturing
     }
