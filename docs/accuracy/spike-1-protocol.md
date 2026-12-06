@@ -6,13 +6,14 @@ Task 1.2 of `openspec/changes/mvp/tasks.md`. You scan 5 rooms 3 times each on th
 
 - The iPhone 16 Pro with Plumb installed from TestFlight. Use a build that shows **Accuracy Spike** on its first screen.
 - A metal tape measure. Metric is easiest; inches work too.
+- The Tailscale app on the iPhone, signed in to the same tailnet as the Mac mini.
 
 ## First: check that one scan comes back (finishes task 1.1)
 
 1. Install Plumb from TestFlight and open it.
 2. Tap **Accuracy Spike**, type a room name such as `Test`, and tap **Scan test-1**. Walk the room, tap **Done**, and wait for the plan.
-3. Tap **Share 3 Files** and send them to the Mac (see "Bring the scans back" below).
-4. Tell Claude where the files are. Claude imports them, checks both JSON files and removes the test scan before the real session.
+3. Tap **Share 3 Files** → **Tailscale** → the Mac mini (see "Bring the scans back" below).
+4. Tell Claude the files are sent. Claude imports them, checks both JSON files and removes the test scan before the real session.
 
 ## Each room (do this 5 times)
 
@@ -66,11 +67,21 @@ Scan duration, iOS build and thermal state don't go here: `docs/accuracy/spike-1
 
 ## Bring the scans back to the Mac
 
-When all 15 scans are done, open **Accuracy Spike** and tap **Share All Scans** under Saved Scans. It shares every scan's files at once (3 per scan). Then do one of these:
+When all 15 scans are done, open **Accuracy Spike** and tap **Share All Scans** under Saved Scans. It shares every scan's files at once (3 per scan).
 
-- **AirDrop** them to a Mac. They land in that Mac's Downloads folder.
-- **Save to Files** → iCloud Drive, into a new folder such as `plumb-spike-1`.
+**Taildrop (recommended).** In the share sheet, tap **Tailscale** and pick the Mac mini. The files wait in the mini's Taildrop inbox until someone collects them. Then tell Claude they're sent, and Claude runs this on the mini:
 
-Then tell Claude where the files are. Claude runs `scripts/import-spike-scans.py <folder>`, which files each scan under `Fixtures/scans/<scan-id>/` and rebuilds `docs/accuracy/spike-1-scans.csv`. If a scan was shared twice, the newer copy wins.
+```sh
+inbox=~/plumb-inbox/$(date +%Y%m%d-%H%M%S)   # a new, empty folder each time
+mkdir -p "$inbox"
+tailscale file get "$inbox"
+scripts/import-spike-scans.py "$inbox"
+```
+
+**iCloud Drive (fallback).** If Tailscale isn't available, tap **Save to Files** → iCloud Drive, into a new folder such as `plumb-spike-1`. Tell Claude the folder name, and Claude runs `scripts/import-spike-scans.py` on that folder once it has synced to the mini.
+
+AirDrop isn't recommended, because the mini is headless.
+
+The import script files each scan under `Fixtures/scans/<scan-id>/` and rebuilds `docs/accuracy/spike-1-scans.csv`. If a scan was sent twice, the newer copy wins.
 
 Also send Claude the filled-in `spike-1.csv`, or its rows. Claude checks that every scan decodes and every CSV row is complete, and commits them.
