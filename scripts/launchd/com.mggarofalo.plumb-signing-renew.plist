@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Renews TestFlight signing (scripts/renew-signing.sh) on the 1st of every month at 09:00.
+     The script does nothing until the certificate or profile is within 45 days of expiry.
+     Goes in /Library/LaunchDaemons (root:wheel, 644) so it runs with nobody logged in.
+     Install: the sudo command in AGENTS.md, "Signing renewal". -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.mggarofalo.plumb-signing-renew</string>
+    <key>UserName</key>
+    <string>michael</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/michael/Source/plumb/scripts/renew-signing.sh</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Users/michael</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Day</key>
+        <integer>1</integer>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>/Users/michael/.local/state/plumb-signing-renew.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/michael/.local/state/plumb-signing-renew.log</string>
+</dict>
+</plist>

@@ -40,6 +40,16 @@ There are no pre-commit hooks; CI is the gate.
 
 The `Spike` build configuration is Release plus the `SPIKE` compilation condition, so accuracy-spike code gated `#if DEBUG || SPIKE` ships to TestFlight. Spike builds are uploaded as internal-testing-only, so they can't reach external testers or App Store review. `Release` never defines `SPIKE`.
 
+#### Signing renewal
+
+The distribution certificate and profile last a year. `scripts/renew-signing.sh` renews them when either is within 45 days of expiry: it makes a new certificate and profile through the App Store Connect API (`scripts/asc.py`), rotates `DIST_CERT_P12_BASE64`, `DIST_CERT_PASSWORD` and `PROFILE_BASE64`, runs the TestFlight workflow on `main`, and only after that passes revokes the old certificate. It opens a GitHub issue after a renewal or a failure. `--dry-run` shows what it would do; `--force` renews now. It reads `~/.config/plumb/signing.env` and an Admin-role API key from `~/.appstoreconnect/private_keys/`, and keeps signing material in `~/.config/plumb` — none of it is in git.
+
+On the Mac mini it runs on the 1st of each month from the LaunchDaemon `scripts/launchd/com.mggarofalo.plumb-signing-renew.plist` (log: `~/.local/state/plumb-signing-renew.log`). Install or update it with:
+
+```bash
+sudo sh -c 'install -m 644 -o root -g wheel ~michael/Source/plumb/scripts/launchd/com.mggarofalo.plumb-signing-renew.plist /Library/LaunchDaemons/ && launchctl bootout system/com.mggarofalo.plumb-signing-renew 2>/dev/null; launchctl bootstrap system /Library/LaunchDaemons/com.mggarofalo.plumb-signing-renew.plist'
+```
+
 ## Architecture
 
 - `Plumb/` — the app target (SwiftUI, universal iPhone + iPad, iOS 26.0 deployment target, bundle id `com.mggarofalo.plumb`). Swift 6 language mode with main-actor default isolation.
