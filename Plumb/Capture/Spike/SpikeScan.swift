@@ -45,9 +45,11 @@ nonisolated struct SpikeScan: Codable, Equatable {
 
     enum File: String, CaseIterable {
         case rawData = "capturedRoomData.json"
+        /// The raw data when only `PropertyListEncoder` could encode it; see `SpikeRawData`.
+        case rawDataPlist = "capturedRoomData.plist"
         case room = "capturedRoom.json"
         case metadata = "meta.json"
-        /// Written only when a file failed to encode or write; lists each failure in full.
+        /// Lists every raw-data encoding attempt and each file that failed to encode or write, in full.
         case exportLog = "export-log.txt"
     }
 

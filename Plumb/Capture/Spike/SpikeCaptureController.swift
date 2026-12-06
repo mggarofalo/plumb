@@ -16,6 +16,7 @@ final class SpikeCaptureController: NSObject {
     private(set) var stoppedAt: Date?
     private(set) var maxThermalState: ProcessInfo.ThermalState = .nominal
     private(set) var rawData: CapturedRoomData?
+    @ObservationIgnored private var rawEncoding = SpikeRawData()
     private(set) var room: CapturedRoom?
     private(set) var processingError: String?
     @ObservationIgnored private var viewSetupSeconds: Double?
@@ -42,6 +43,7 @@ final class SpikeCaptureController: NSObject {
         guard phase == .finished, let rawData, let startedAt else { return nil }
         return SpikeCapture(
             rawData: rawData,
+            rawEncoding: rawEncoding,
             room: room,
             startedAt: startedAt,
             durationSeconds: durationSeconds,
@@ -114,8 +116,9 @@ final class SpikeCaptureController: NSObject {
         thermalObserver = nil
     }
 
-    private func received(rawData: CapturedRoomData, error: String?) {
+    private func received(rawData: CapturedRoomData, encoding: SpikeRawData, error: String?) {
         self.rawData = rawData
+        rawEncoding = encoding
         if let error {
             processingError = error
         }
@@ -143,10 +146,14 @@ final class SpikeCaptureController: NSObject {
 extension SpikeCaptureController: RoomCaptureViewDelegate {
     nonisolated func encode(with coder: NSCoder) {}
 
+    /// Encodes the raw data here, before returning and letting RoomPlan build the room from it:
+    /// encoding it later, at save time, failed on device (see `SpikeRawData`).
     nonisolated func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: (any Error)?) -> Bool {
         let message = error.map { String(describing: $0) }
+        var encoding = SpikeRawData()
+        encoding.encode(roomDataForProcessing, at: .callback)
         Task { @MainActor in
-            self.received(rawData: roomDataForProcessing, error: message)
+            self.received(rawData: roomDataForProcessing, encoding: encoding, error: message)
         }
         return true
     }

@@ -6,6 +6,8 @@ import RoomPlan
 /// Sendable so encoding and writing can run off the main thread. Debug and Spike builds only; removed in task 2.4.
 nonisolated struct SpikeCapture: Sendable {
     var rawData: CapturedRoomData
+    /// Encoding attempts made in RoomPlan's delegate callback, and their result.
+    var rawEncoding: SpikeRawData
     var room: CapturedRoom?
     var startedAt: Date
     var durationSeconds: Double

@@ -219,8 +219,12 @@ private struct SpikeScanSections: View {
             if let error = saved.scan.processingError {
                 Text(error).foregroundStyle(.red)
             }
-            ForEach(saved.problems, id: \.self) { problem in
-                Text(problem).foregroundStyle(.red).textSelection(.enabled)
+            if saved.isRawDataMissing {
+                Label("Saved (raw data missing)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+            ForEach(saved.log, id: \.self) { line in
+                Text(line).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
             }
             ShareLink(items: saved.files) {
                 Label("Share \(saved.files.count) Files", systemImage: "square.and.arrow.up")
