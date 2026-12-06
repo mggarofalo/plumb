@@ -1,8 +1,8 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import Foundation
 import RoomPlan
 
-/// Writes a spike scan's files and builds its labelled plan. Debug-only; removed in task 2.4.
+/// Writes a spike scan's files and builds its labelled plan. Debug and Spike builds only; removed in task 2.4.
 enum SpikeExport {
     /// Writes the raw data, the processed room (when processing succeeded) and the metadata
     /// into `SpikeScan.directory(for:)`, replacing an earlier export with the same scan ID.

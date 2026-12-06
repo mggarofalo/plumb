@@ -1,9 +1,9 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import CoreGraphics
 
 /// Top-down plan of a scanned room's walls and openings, labelled so tape readings
 /// can be matched to scan surfaces. Shows labels only, never lengths, so the tape
-/// readings stay blind to the scan. Debug-only; removed in task 2.4.
+/// readings stay blind to the scan. Debug and Spike builds only; removed in task 2.4.
 nonisolated struct SpikePlan: Equatable {
     enum Kind: String, CaseIterable {
         case wall = "W", door = "D", window = "Win", opening = "O"

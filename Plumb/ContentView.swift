@@ -8,7 +8,7 @@ struct ContentView: View {
             } description: {
                 Text("Room scanning is coming soon.")
             } actions: {
-                #if DEBUG
+                #if DEBUG || SPIKE
                 NavigationLink("Accuracy Spike") { SpikeScreen() }
                 #endif
             }

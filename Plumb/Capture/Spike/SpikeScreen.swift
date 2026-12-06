@@ -1,10 +1,10 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import RoomPlan
 import SwiftUI
 
 /// Accuracy spike (task 1.1): scan one room with `RoomCaptureView`, then share
 /// `capturedRoomData.json`, `capturedRoom.json` and the scan's metadata.
-/// Debug-only; removed in task 2.4.
+/// Debug and Spike builds only; removed in task 2.4.
 struct SpikeScreen: View {
     /// Injected so the unsupported state can be previewed and tested; defaults to RoomPlan's own check.
     var isCaptureSupported = RoomCaptureSession.isSupported

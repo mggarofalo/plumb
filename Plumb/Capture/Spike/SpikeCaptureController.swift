@@ -1,10 +1,10 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import Foundation
 import Observation
 import RoomPlan
 
 /// Drives one `RoomCaptureView` session for the accuracy spike: start, Done, and the
-/// raw and processed results. Debug-only; removed in task 2.4.
+/// raw and processed results. Debug and Spike builds only; removed in task 2.4.
 @Observable
 final class SpikeCaptureController: NSObject {
     enum Phase: Equatable {

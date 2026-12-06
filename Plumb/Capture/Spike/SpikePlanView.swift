@@ -1,8 +1,8 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import SwiftUI
 
 /// Draws a `SpikePlan`: walls as lines, openings as coloured bars, each with its label.
-/// Debug-only; removed in task 2.4.
+/// Debug and Spike builds only; removed in task 2.4.
 struct SpikePlanView: View {
     let plan: SpikePlan
 

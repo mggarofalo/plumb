@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import CoreGraphics
 import Foundation
 import Testing

@@ -1,8 +1,8 @@
-#if DEBUG
+#if DEBUG || SPIKE
 import Foundation
 
 /// Identity, naming and metadata for one accuracy-spike scan (task 1.1).
-/// Debug-only; removed in task 2.4.
+/// Debug and Spike builds only; removed in task 2.4.
 nonisolated struct SpikeScan: Codable, Equatable {
     var room: String
     var attempt: Int
