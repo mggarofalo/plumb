@@ -21,6 +21,7 @@ struct SpikeTests {
         #expect(scan.scanID == "living-room-2")
         #expect(SpikeScan.File.allCases.map(scan.fileName) == [
             "living-room-2.capturedRoomData.json",
+            "living-room-2.capturedRoomData.plist",
             "living-room-2.capturedRoom.json",
             "living-room-2.meta.json",
             "living-room-2.export-log.txt",
@@ -102,12 +103,16 @@ struct SpikeTests {
         defer { try? FileManager.default.removeItem(at: documents) }
         let scan = Self.scan(room: "Kitchen", attempt: 1)
         let sample = Sample(transform: Self.nanTransform, value: .nan)
-        let failures = try SpikeExport.write(scan: scan, rawData: sample, room: sample, documents: documents)
+        let failures = try SpikeExport.write(
+            scan: scan, rawData: Self.encoded(sample), room: sample, documents: documents
+        )
         #expect(failures.isEmpty)
         let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
         #expect(saved.files.map(\.lastPathComponent) == [
             "kitchen-1.capturedRoomData.json", "kitchen-1.capturedRoom.json", "kitchen-1.meta.json",
+            "kitchen-1.export-log.txt",
         ])
+        #expect(!saved.isRawDataMissing)
     }
 
     /// A processed room that can't be encoded must not lose the raw data or metadata,
@@ -117,7 +122,8 @@ struct SpikeTests {
         defer { try? FileManager.default.removeItem(at: documents) }
         let scan = Self.scan(room: "Kitchen", attempt: 1)
         let failures = try SpikeExport.write(
-            scan: scan, rawData: Sample(transform: Self.nanTransform, value: 1), room: Unencodable(), documents: documents
+            scan: scan, rawData: Self.encoded(Sample(transform: Self.nanTransform, value: 1)), room: Unencodable(),
+            documents: documents
         )
         #expect(failures.map(\.file) == [.room])
         #expect(failures[0].detail.contains("EncodingError.invalidValue"))
@@ -127,21 +133,79 @@ struct SpikeTests {
         #expect(saved.files.map(\.lastPathComponent) == [
             "kitchen-1.capturedRoomData.json", "kitchen-1.meta.json", "kitchen-1.export-log.txt",
         ])
-        #expect(saved.problems.count == 1)
-        #expect(saved.problems[0].hasPrefix("kitchen-1.capturedRoom.json: EncodingError.invalidValue"))
+        #expect(!saved.isRawDataMissing)
+        #expect(saved.log.filter { $0.hasPrefix("kitchen-1.") }.count == 1)
+        #expect(saved.log.contains { $0.hasPrefix("kitchen-1.capturedRoom.json: EncodingError.invalidValue") })
         #expect(SpikeExport.allSavedFiles(documents: documents).map(\.lastPathComponent).contains("kitchen-1.export-log.txt"))
     }
 
-    @Test func writeKeepsRoomAndMetadataWhenRawDataFails() throws {
+    /// Raw data no strategy can encode (as on iOS 27.3) still saves the room and metadata,
+    /// marks the scan as missing its raw data and logs every attempt and the reason.
+    @Test func rawDataThatCantBeEncodedDoesntFailTheSave() throws {
         let documents = Self.temporaryDocuments()
         defer { try? FileManager.default.removeItem(at: documents) }
         let scan = Self.scan(room: "Kitchen", attempt: 1)
-        let failures = try SpikeExport.write(
-            scan: scan, rawData: Unencodable(), room: Optional<Sample>.none, documents: documents
-        )
+        var rawData = SpikeRawData()
+        rawData.encode(Unencodable(), at: .callback)
+        rawData.encodeForSaving(Unencodable())
+        let room = Sample(transform: Self.nanTransform, value: 1)
+        let failures = try SpikeExport.write(scan: scan, rawData: rawData, room: room, documents: documents)
         #expect(failures.map(\.file) == [.rawData])
+        #expect(failures[0].detail.contains("Test value that can't be encoded."))
+
         let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
-        #expect(saved.files.map(\.lastPathComponent) == ["kitchen-1.meta.json", "kitchen-1.export-log.txt"])
+        #expect(saved.isRawDataMissing)
+        #expect(saved.files.map(\.lastPathComponent) == [
+            "kitchen-1.capturedRoom.json", "kitchen-1.meta.json", "kitchen-1.export-log.txt",
+        ])
+        let attempts = saved.log.filter { $0.hasPrefix("raw data attempt") }
+        #expect(attempts.count == 2 * SpikeRawData.Strategy.allCases.count)
+        #expect(attempts.allSatisfy { $0.contains(": failed: EncodingError.invalidValue") })
+        #expect(attempts[0].hasPrefix("raw data attempt 1 (callback, JSONEncoder())"))
+        #expect(attempts.last?.hasPrefix("raw data attempt 6 (save, PropertyListEncoder(.binary))") == true)
+        #expect(saved.log.contains { $0.hasPrefix("kitchen-1.capturedRoomData.json: EncodingError.invalidValue") })
+    }
+
+    // MARK: Raw data strategies
+
+    /// A NaN fails plain JSON; the next strategy, the spike encoder, works and is kept.
+    @Test func rawDataKeepsTheFirstStrategyThatWorks() throws {
+        var rawData = SpikeRawData()
+        rawData.encode(Sample(transform: Self.nanTransform, value: .nan), at: .callback)
+        let encoded = try #require(rawData.encoded)
+        #expect(encoded.strategy == .spikeJSON)
+        #expect(encoded.strategy.file == .rawData)
+        #expect(rawData.failure == nil)
+        #expect(rawData.log.count == 2)
+        #expect(rawData.log[0].contains("(callback, JSONEncoder()): failed:"))
+        #expect(rawData.log[1].contains("(callback, SpikeScan.encoder()): ok,"))
+    }
+
+    /// When the callback encoded it, saving only re-runs that strategy to log whether late encoding works.
+    @Test func savingAfterTheCallbackOnlyChecksTheWorkingStrategy() throws {
+        var rawData = SpikeRawData()
+        let sample = Sample(transform: [], value: 1)
+        rawData.encode(sample, at: .callback)
+        let data = try #require(rawData.encoded?.data)
+        rawData.encodeForSaving(sample)
+        #expect(rawData.encoded?.data == data)
+        #expect(rawData.log.map { $0.components(separatedBy: ": ")[0] } == [
+            "raw data attempt 1 (callback, JSONEncoder())", "raw data attempt 2 (save, JSONEncoder())",
+        ])
+    }
+
+    @Test func plistRawDataIsSavedAndListed() throws {
+        let documents = Self.temporaryDocuments()
+        defer { try? FileManager.default.removeItem(at: documents) }
+        let scan = Self.scan(room: "Kitchen", attempt: 1)
+        var rawData = SpikeRawData()
+        rawData.encode(Sample(transform: [], value: 1), at: .save, strategies: [.binaryPlist])
+        _ = try SpikeExport.write(scan: scan, rawData: rawData, room: Optional<Sample>.none, documents: documents)
+        let saved = try SpikeExport.load(scanID: scan.scanID, documents: documents)
+        #expect(!saved.isRawDataMissing)
+        #expect(saved.files.map(\.lastPathComponent).first == "kitchen-1.capturedRoomData.plist")
+        let data = try Data(contentsOf: saved.files[0])
+        #expect(try PropertyListDecoder().decode(Sample.self, from: data).value == 1)
     }
 
     @Test func directoryIsPerScan() {
@@ -225,6 +289,12 @@ struct SpikeTests {
     private static let nanTransform: [SIMD4<Float>] = [
         [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [.nan, 2, 3, 1],
     ]
+
+    private static func encoded(_ value: some Encodable) -> SpikeRawData {
+        var rawData = SpikeRawData()
+        rawData.encode(value, at: .save, strategies: [.spikeJSON])
+        return rawData
+    }
 
     private static func temporaryDocuments() -> URL {
         FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)

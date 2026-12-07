@@ -18,6 +18,8 @@ nonisolated enum SpikeExport {
 
     /// Saves `capture` as `room`'s attempt `attempt` and reads it back. Runs off the main
     /// thread: encoding a whole room's raw data takes long enough to hang the UI.
+    /// Raw data that can't be encoded doesn't fail the save: the scan is saved without it
+    /// (`Saved.isRawDataMissing`) and the export log says why.
     @concurrent
     static func save(
         _ capture: SpikeCapture,
@@ -26,7 +28,9 @@ nonisolated enum SpikeExport {
         documents: URL = .documentsDirectory
     ) async throws -> Saved {
         let scan = capture.scan(room: room, attempt: attempt, labels: capture.room.map(labels(of:)) ?? [:])
-        let failures = try write(scan: scan, rawData: capture.rawData, room: capture.room, documents: documents)
+        var rawData = capture.rawEncoding
+        rawData.encodeForSaving(capture.rawData)
+        let failures = try write(scan: scan, rawData: rawData, room: capture.room, documents: documents)
         do {
             return try load(scanID: scan.scanID, documents: documents)
         } catch {
@@ -36,14 +40,14 @@ nonisolated enum SpikeExport {
         }
     }
 
-    /// Writes the raw data, the processed room (when there is one) and the metadata into
-    /// `SpikeScan.directory(for:)`, replacing an earlier export with the same scan ID.
-    /// Each file is encoded and written on its own, raw data first, so one file failing never
-    /// loses the others. Failures are returned and also written to the scan's export log.
-    /// Throws only when the scan's folder can't be made.
+    /// Writes the raw data (already encoded, when that worked), the processed room (when there
+    /// is one) and the metadata into `SpikeScan.directory(for:)`, replacing an earlier export
+    /// with the same scan ID. Each file is written on its own, raw data first, so one file
+    /// failing never loses the others. The export log lists the raw data's encoding attempts
+    /// and every failure; failures are also returned. Throws only when the scan's folder can't be made.
     static func write(
         scan: SpikeScan,
-        rawData: some Encodable,
+        rawData: SpikeRawData,
         room: (some Encodable)?,
         documents: URL = .documentsDirectory
     ) throws -> [Failure] {
@@ -56,28 +60,32 @@ nonisolated enum SpikeExport {
 
         let encoder = SpikeScan.encoder()
         var failures: [Failure] = []
-        func write(_ value: some Encodable, _ file: SpikeScan.File) {
+        func write(_ file: SpikeScan.File, _ data: () throws -> Data) {
             do {
-                try encoder.encode(value).write(to: directory.appending(path: scan.fileName(file)), options: .atomic)
+                try data().write(to: directory.appending(path: scan.fileName(file)), options: .atomic)
             } catch {
                 failures.append(Failure(file: file, detail: describe(error)))
             }
         }
-        write(rawData, .rawData)
+        if let encoded = rawData.encoded {
+            write(encoded.strategy.file) { encoded.data }
+        } else {
+            failures.append(Failure(file: .rawData, detail: rawData.failure ?? "No encoding was attempted."))
+        }
         if let room {
-            write(room, .room)
+            write(.room) { try encoder.encode(room) }
         }
-        write(scan, .metadata)
-        if !failures.isEmpty {
-            let log = (["Export of \(scan.scanID) at \(Date.now.ISO8601Format())"]
-                + failures.map { "\(scan.fileName($0.file)): \($0.detail)" }).joined(separator: "\n") + "\n"
-            try? Data(log.utf8).write(to: directory.appending(path: scan.fileName(.exportLog)), options: .atomic)
-        }
+        write(.metadata) { try encoder.encode(scan) }
+
+        let log = (["Export of \(scan.scanID) at \(Date.now.ISO8601Format())"]
+            + rawData.log
+            + failures.map { "\(scan.fileName($0.file)): \($0.detail)" }).joined(separator: "\n") + "\n"
+        try? Data(log.utf8).write(to: directory.appending(path: scan.fileName(.exportLog)), options: .atomic)
         return failures
     }
 
-    /// An error in full: for an encoding error, the failing value's type and its coding path,
-    /// which `localizedDescription` ("isn't in the correct format") leaves out.
+    /// An error in full: for an encoding error, the failing value's type, its coding path and any
+    /// underlying error, which `localizedDescription` ("isn't in the correct format") leaves out.
     static func describe(_ error: any Error) -> String {
         func path(_ codingPath: [any CodingKey]) -> String {
             let path = codingPath.map { $0.intValue.map { "[\($0)]" } ?? ".\($0.stringValue)" }.joined()
@@ -85,7 +93,10 @@ nonisolated enum SpikeExport {
         }
         switch error {
         case EncodingError.invalidValue(let value, let context):
-            return "EncodingError.invalidValue: \(type(of: value)) \(value) at \(path(context.codingPath)): \(context.debugDescription)"
+            // PropertyListEncoder wraps the real error in a generic top-level one; keep both.
+            let underlying = context.underlyingError.map { " (underlying: \(describe($0)))" } ?? ""
+            return "EncodingError.invalidValue: \(type(of: value)) \(value) at \(path(context.codingPath)): "
+                + context.debugDescription + underlying
         case let error as DecodingError:
             return "DecodingError: \(error)"
         default:
@@ -100,7 +111,12 @@ nonisolated enum SpikeExport {
         var files: [URL]
         var plan: SpikePlan?
         /// Lines of the export log, plus any problem reading the processed room back.
-        var problems: [String]
+        var log: [String]
+
+        /// Saved without its raw data, which couldn't be encoded or written; the log says why.
+        var isRawDataMissing: Bool {
+            !files.contains { [SpikeScan.File.rawData, .rawDataPlist].map(scan.fileName).contains($0.lastPathComponent) }
+        }
     }
 
     /// Scan IDs saved under `Documents/SpikeScans/`, sorted by name.
@@ -128,10 +144,10 @@ nonisolated enum SpikeExport {
         let exists = { (url: URL) in FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) }
         let files = SpikeScan.File.allCases.map { directory.appending(path: scan.fileName($0)) }.filter(exists)
 
-        var problems: [String] = []
+        var log: [String] = []
         let logURL = directory.appending(path: scan.fileName(.exportLog))
-        if let log = try? String(contentsOf: logURL, encoding: .utf8) {
-            problems += log.split(separator: "\n").dropFirst().map(String.init)
+        if let text = try? String(contentsOf: logURL, encoding: .utf8) {
+            log += text.split(separator: "\n").dropFirst().map(String.init)
         }
         var plan: SpikePlan?
         let roomURL = directory.appending(path: scan.fileName(.room))
@@ -140,10 +156,10 @@ nonisolated enum SpikeExport {
                 let room = try decoder.decode(CapturedRoom.self, from: Data(contentsOf: roomURL))
                 plan = SpikePlan(footprints: footprints(of: room))
             } catch {
-                problems.append("Reading \(scan.fileName(.room)) back: \(describe(error))")
+                log.append("Reading \(scan.fileName(.room)) back: \(describe(error))")
             }
         }
-        return Saved(scan: scan, files: files, plan: plan, problems: problems)
+        return Saved(scan: scan, files: files, plan: plan, log: log)
     }
 
     /// Plan footprints in the order of `capturedRoom.json`'s walls, doors, windows and openings arrays.

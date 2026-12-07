@@ -5,9 +5,10 @@ Usage: scripts/import-spike-scans.py SOURCE [SOURCE ...]
 
 Each SOURCE is a file or a folder searched recursively: a folder `tailscale file get`
 emptied the Taildrop inbox into, an iCloud Drive folder, or ~/Downloads after an AirDrop.
-The app names its files <scan-id>.capturedRoomData.json, <scan-id>.capturedRoom.json and
-<scan-id>.meta.json; they land as Fixtures/scans/<scan-id>/capturedRoomData.json and
-so on. A scan that is already imported is replaced when the new copy started later.
+The app names its files <scan-id>.capturedRoomData.json (or .plist, when only the property
+list encoder could encode the raw data), <scan-id>.capturedRoom.json, <scan-id>.meta.json and
+<scan-id>.export-log.txt; they land as Fixtures/scans/<scan-id>/capturedRoomData.json and
+so on. A scan whose raw data couldn't be encoded is imported without it. A scan that is already imported is replaced when the new copy started later.
 
 Afterwards docs/accuracy/spike-1-scans.csv is rebuilt from every imported meta.json,
 so scan duration, iOS build and thermal state never need typing.
@@ -24,7 +25,8 @@ FIXTURES = ROOT / "Fixtures" / "scans"
 SCANS_CSV = ROOT / "docs" / "accuracy" / "spike-1-scans.csv"
 # Finder renames a repeated download "kitchen-1.meta 2.json"; the " 2" marks a separate export.
 NAME = re.compile(
-    r"^(?P<scan>[a-z0-9]+(?:-[a-z0-9]+)*-\d+)\.(?P<kind>capturedRoomData|capturedRoom|meta)(?P<copy> \d+)?\.json$"
+    r"^(?P<scan>[a-z0-9]+(?:-[a-z0-9]+)*-\d+)\."
+    r"(?P<kind>capturedRoomData|capturedRoom|meta|export-log)(?P<copy> \d+)?\.(?P<ext>json|plist|txt)$"
 )
 
 
@@ -41,7 +43,7 @@ def collect(sources):
             match = NAME.match(path.name)
             if match:
                 key = (match["scan"], path.parent, match["copy"] or "")
-                exports.setdefault(key, {})[match["kind"] + ".json"] = path
+                exports.setdefault(key, {})[match["kind"] + "." + match["ext"]] = path
     scans = {}
     for (scan_id, _, _), files in exports.items():
         current = scans.get(scan_id)
@@ -59,8 +61,8 @@ def started_at(meta_path):
 
 
 def import_scan(scan_id, files):
-    if "meta.json" not in files or "capturedRoomData.json" not in files:
-        print(f"skip {scan_id}: needs at least meta.json and capturedRoomData.json, found {sorted(files)}")
+    if "meta.json" not in files:
+        print(f"skip {scan_id}: needs at least meta.json, found {sorted(files)}")
         return False
     target = FIXTURES / scan_id
     existing = target / "meta.json"
@@ -75,6 +77,8 @@ def import_scan(scan_id, files):
         shutil.copyfile(path, target / kind)
     size = sum(p.stat().st_size for p in target.iterdir()) / 1_000_000
     missing = "" if "capturedRoom.json" in files else " (no capturedRoom.json: processing failed)"
+    if not {"capturedRoomData.json", "capturedRoomData.plist"} & set(files):
+        missing += " (no raw data: it couldn't be encoded, see export-log.txt)"
     print(f"import {scan_id}: {size:.1f} MB{missing}")
     return True
 

@@ -28,7 +28,7 @@ The app records scan duration, iOS build, device and the phone's thermal state f
 
 If a scan goes wrong, scan the same attempt number again: the new one replaces it.
 
-The screen stays on while the scanner is open. If saving fails, the screen shows which file failed and why, and the scan's folder keeps an `export-log.txt` with the same text; **Share** sends it with the other files. The raw data is written first, so it survives a later file failing.
+The screen stays on while the scanner is open. Every scan's folder keeps an `export-log.txt`; **Share** sends it with the other files. It lists each attempt to encode the raw data (when, how, and whether it worked) and any file that failed and why. The raw data is written first, so it survives a later file failing. If the raw data can't be encoded at all, the scan is still saved and shows **Saved (raw data missing)**; keep going, since the measurements come from `capturedRoom.json`.
 
 ### Tape-measure it
 

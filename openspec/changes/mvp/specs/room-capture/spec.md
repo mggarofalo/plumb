@@ -28,6 +28,10 @@ The app SHALL write the raw scan data to the device as soon as the user taps Don
 - **WHEN** the raw scan data was written and building the room or writing any later file fails
 - **THEN** the raw data stays on the device and the app names the file that failed and why
 
+#### Scenario: Raw scan data can't be encoded
+- **WHEN** the scanner's raw data fails to encode after the user taps Done
+- **THEN** the app still builds and saves the room, marks the scan as saved without raw data, records why the raw data is missing, and offers no later re-processing for that scan
+
 ### Requirement: Scanning starts without freezing the app
 When the user starts a scan, the app SHALL show that the scanner is starting within the same frame as the tap, and SHALL NOT encode, write or read scan files on the main thread.
 
