@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Archive Plumb, sign it for the App Store, and upload it to TestFlight.
+# Sets up the signing material from the environment, then runs scripts/archive.sh.
 #
 # Runs in CI (.github/workflows/testflight.yml). Signing material comes from the
 # environment, never from the login keychain:
@@ -14,12 +15,6 @@ set -euo pipefail
 : "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY_P8:?}"
 : "${DIST_CERT_P12_BASE64:?}" "${DIST_CERT_PASSWORD:?}" "${PROFILE_BASE64:?}"
 : "${DEVELOPMENT_TEAM:?}" "${BUILD_NUMBER:?}" "${CONFIGURATION:?}"
-
-case "$CONFIGURATION" in
-  Spike) internal_only=true ;;   # spike code must never reach external testers or the App Store
-  Release) internal_only=false ;;
-  *) echo "CONFIGURATION must be Spike or Release, got '$CONFIGURATION'" >&2; exit 2 ;;
-esac
 
 work="${RUNNER_TEMP:-$(mktemp -d)}/testflight"
 rm -rf "$work" && mkdir -p "$work"
@@ -50,36 +45,7 @@ done
 key_path="$work/AuthKey_$ASC_KEY_ID.p8"
 printf '%s\n' "$ASC_KEY_P8" > "$key_path"
 
-archive="$work/Plumb.xcarchive"
-xcodebuild archive \
-  -project Plumb.xcodeproj -scheme Plumb -configuration "$CONFIGURATION" \
-  -destination 'generic/platform=iOS' -archivePath "$archive" \
-  CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
-  CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$profile_name" \
-  OTHER_CODE_SIGN_FLAGS="--keychain $keychain" \
-  CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+PROFILE_NAME="$profile_name" SIGNING_KEYCHAIN="$keychain" WORK="$work" DESTINATION=upload ASC_KEY_PATH="$key_path" \
+  "$(dirname "$0")/archive.sh"
 
-cat > "$work/ExportOptions.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
-  <key>teamID</key><string>$DEVELOPMENT_TEAM</string>
-  <key>signingStyle</key><string>manual</string>
-  <key>signingCertificate</key><string>Apple Distribution</string>
-  <key>provisioningProfiles</key>
-  <dict><key>com.mggarofalo.plumb</key><string>$profile_name</string></dict>
-  <key>manageAppVersionAndBuildNumber</key><false/>
-  <key>testFlightInternalTestingOnly</key><$internal_only/>
-  <key>uploadSymbols</key><true/>
-</dict>
-</plist>
-EOF
-
-xcodebuild -exportArchive \
-  -archivePath "$archive" -exportOptionsPlist "$work/ExportOptions.plist" -exportPath "$work/export" \
-  -authenticationKeyPath "$key_path" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
-echo "Uploaded build $BUILD_NUMBER ($CONFIGURATION, internal-only: $internal_only) to App Store Connect."
+echo "Uploaded build $BUILD_NUMBER ($CONFIGURATION) to App Store Connect."

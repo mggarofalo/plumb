@@ -36,9 +36,13 @@ There are no pre-commit hooks; CI is the gate.
 
 ### TestFlight
 
-`.github/workflows/testflight.yml` runs `scripts/testflight.sh` on every push to `main` (and on manual dispatch): it archives the app, signs it with the Apple Distribution certificate and App Store profile from the repo secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DIST_CERT_P12_BASE64`, `DIST_CERT_PASSWORD`, `PROFILE_BASE64`), and uploads it to App Store Connect. The build number is the workflow run number. Signing never touches a local keychain.
+`.github/workflows/testflight.yml` runs `scripts/testflight.sh` on every push to `main` (and on manual dispatch): it archives the app (through `scripts/archive.sh`), signs it with the Apple Distribution certificate and App Store profile from the repo secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DIST_CERT_P12_BASE64`, `DIST_CERT_PASSWORD`, `PROFILE_BASE64`), and uploads it to App Store Connect. The build number is the workflow run number. Signing never touches a local keychain.
 
 The `Spike` build configuration is Release plus the `SPIKE` compilation condition, so accuracy-spike code gated `#if DEBUG || SPIKE` ships to TestFlight. Spike builds are uploaded as internal-testing-only, so they can't reach external testers or App Store review. `Release` never defines `SPIKE`.
+
+#### Signed builds on the Mac mini
+
+`scripts/archive-local.sh` archives and exports a signed App Store `.ipa` locally, with the same certificate and profile as CI, from any shell on the mini, including a Rex agent shell with nobody logged in. It doesn't upload. Output goes to `build/archive-local/<build>/`, and local build numbers start with `0.` so they never collide with CI's. It signs through `build-signing` (agent-skills `skills/build-signing`), which runs the build in the user's Background launchd session with a dedicated keychain. Agent shells can't sign directly (`errSecInternalComponent`). The identity is imported into that keychain once by hand (`build-signing import-identity ~/.config/plumb/dist.p12 ~/.config/plumb/dist.p12.pass`). `renew-signing.sh` re-imports it after a renewal. Run it in the background; an archive takes a few minutes.
 
 #### Signing renewal
 

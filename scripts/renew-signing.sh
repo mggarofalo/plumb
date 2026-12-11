@@ -179,6 +179,16 @@ for f in dist.key dist.csr dist.json dist.cer dist.pem dist.p12 dist.p12.pass pl
     [ -e "$work/$f" ] && cp -p "$work/$f" "$CONF/$f"
 done
 
+# Local signing (scripts/archive-local.sh) uses the build-signing keychain; give it the new identity.
+build_signing="$HOME/.local/bin/build-signing"
+if [ -x "$build_signing" ]; then
+    if "$build_signing" import-identity "$CONF/dist.p12" "$CONF/dist.p12.pass" >/dev/null; then
+        log "imported the new identity into $("$build_signing" keychain)"
+    else
+        log "could not import the new identity for local signing; run build-signing import-identity by hand"
+    fi
+fi
+
 expires="$(jq -r .data.attributes.expirationDate "$work/profile.json")"
 log "renewed: certificate $new_cert_id, profile '$new_profile_name', expires $expires"
 open_issue "Signing renewed; next expiry $(cut -c1-10 <<<"$expires")" "$(printf 'scripts/renew-signing.sh on %s renewed TestFlight signing.\n\n- Certificate %s, profile %s (%s), expires %s\n- Verified by https://github.com/%s/actions/runs/%s\n- Old certificate(s) %s revoked\n\nNothing to do; close this issue.' \
